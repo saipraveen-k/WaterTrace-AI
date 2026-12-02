@@ -1,5 +1,7 @@
 # WaterTrace AI
 
+![Demo](docs/demo.gif)
+
 > "One report is a complaint. A hundred connected reports may reveal an infrastructure failure."
 
 WaterTrace AI is a full-stack water infrastructure intelligence platform that transforms independent citizen water issue reports into explainable candidate incidents using spatial-temporal AI correlation.
