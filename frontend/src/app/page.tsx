@@ -35,7 +35,7 @@ export default function LandingPage() {
                 </Button>
               </Link>
               <Link href="/incidents">
-                <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 w-full sm:w-auto">
+                <Button size="lg" variant="outline" className="border-white bg-transparent text-white hover:bg-white/10 w-full sm:w-auto">
                   <MapPin className="h-5 w-5" />
                   View Incidents Map
                 </Button>
