@@ -59,7 +59,6 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (!token) return;
-    setLoading(true);
     const params: Record<string, string> = { page: String(page), per_page: "15" };
     if (categoryFilter) params.category = categoryFilter;
 
@@ -96,7 +95,7 @@ export default function ReportsPage() {
             id="category"
             options={[{ value: "", label: "All categories" }, ...ISSUE_CATEGORIES]}
             value={categoryFilter}
-            onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
+            onChange={(e) => { setLoading(true); setCategoryFilter(e.target.value); setPage(1); }}
           />
         </div>
       </div>
@@ -166,7 +165,7 @@ export default function ReportsPage() {
             variant="outline"
             size="sm"
             disabled={page === 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => { setLoading(true); setPage(page - 1); }}
           >
             Previous
           </Button>
@@ -177,7 +176,7 @@ export default function ReportsPage() {
             variant="outline"
             size="sm"
             disabled={page === totalPages}
-            onClick={() => setPage(page + 1)}
+            onClick={() => { setLoading(true); setPage(page + 1); }}
           >
             Next
           </Button>

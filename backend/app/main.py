@@ -1,5 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError
 from app.api.v1.router import api_router
 from app.core.config import settings
 
@@ -20,6 +22,14 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+
+@app.exception_handler(APIError)
+async def database_error(request: Request, exc: APIError):
+    # .single() raises instead of returning nothing: PGRST116 is "no row", 22P02 a malformed id
+    if exc.code in ("PGRST116", "22P02"):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+    raise exc
 
 
 @app.get("/health")

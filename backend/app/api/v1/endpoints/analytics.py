@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from app.core.geo import read_point
 from app.core.security import get_current_user
 from app.core.supabase import get_supabase_admin
 from collections import defaultdict
@@ -74,18 +75,8 @@ async def incident_hotspots(current_user: dict = Depends(get_current_user)):
 
     items = []
     for inc in result.data or []:
-        loc = inc.pop("center_location", None)
-        lat, lon = None, None
-        if loc:
-            try:
-                from shapely import wkb
-                import binascii
-                point = wkb.loads(binascii.unhexlify(loc), include_srid=True)
-                lat, lon = point.y, point.x
-            except Exception:
-                pass
-        inc["latitude"] = lat
-        inc["longitude"] = lon
-        if lat and lon:
+        point = read_point(inc.pop("center_location", None))
+        if point:
+            inc["latitude"], inc["longitude"] = point
             items.append(inc)
     return items

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.core.geo import read_point
 from app.core.security import get_current_user, get_optional_user, require_role
 from app.core.supabase import get_supabase_admin
 from app.schemas.incidents import (
@@ -12,19 +13,7 @@ router = APIRouter()
 
 
 def _extract_coords_from_incident(inc: dict) -> dict:
-    loc = inc.pop("center_location", None)
-    lat, lon = None, None
-    if loc and isinstance(loc, str):
-        try:
-            from shapely import wkb
-            import binascii
-            raw = binascii.unhexlify(loc)
-            point = wkb.loads(raw, include_srid=True)
-            lat, lon = point.y, point.x
-        except Exception:
-            pass
-    inc["latitude"] = lat
-    inc["longitude"] = lon
+    inc["latitude"], inc["longitude"] = read_point(inc.pop("center_location", None)) or (None, None)
     return inc
 
 
@@ -163,7 +152,7 @@ async def update_incident_status(
 
     old_status = existing.data["status"]
     updates = {"status": payload.status.value}
-    if payload.resolution_notes := getattr(payload, "resolution_notes", None):
+    if payload.resolution_notes:
         updates["resolution_notes"] = payload.resolution_notes
     if payload.assigned_to:
         updates["assigned_to"] = payload.assigned_to

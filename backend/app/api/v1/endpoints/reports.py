@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from app.core.geo import read_point
 from app.core.security import get_current_user, require_role
 from app.core.supabase import get_supabase_admin
 from app.schemas.reports import ReportCreate, ReportUpdate, ReportResponse, ReportListResponse
@@ -10,20 +11,7 @@ router = APIRouter()
 
 def _serialize_report(r: dict) -> dict:
     """Extract lat/lon from PostGIS geometry for API response."""
-    loc = r.pop("location", None)
-    lat, lon = None, None
-    if loc and isinstance(loc, str):
-        try:
-            from shapely import wkb as shapely_wkb
-            import binascii
-            raw = binascii.unhexlify(loc)
-            from shapely import wkb
-            point = wkb.loads(raw, include_srid=True)
-            lat, lon = point.y, point.x
-        except Exception:
-            pass
-    r["latitude"] = lat
-    r["longitude"] = lon
+    r["latitude"], r["longitude"] = read_point(r.pop("location", None)) or (None, None)
     return r
 
 
