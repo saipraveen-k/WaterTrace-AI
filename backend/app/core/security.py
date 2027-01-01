@@ -1,6 +1,6 @@
 from fastapi import HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
 from app.core.config import settings
 from app.core.supabase import get_supabase_admin
 
@@ -27,7 +27,7 @@ async def verify_token(
                 detail="Invalid token: missing subject",
             )
         return payload
-    except JWTError as e:
+    except jwt.PyJWTError as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=f"Invalid or expired token: {str(e)}",

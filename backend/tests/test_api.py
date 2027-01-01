@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 
 from app.core import supabase as supabase_module
 from app.core.config import Settings, settings
@@ -91,6 +91,17 @@ def sign_in(server, role):
     server.tables["profiles"] = [{"id": "u1", "role": role, "is_active": True}]
     token = jwt.encode({"sub": "u1"}, settings.supabase_jwt_secret, algorithm="HS256")
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("claims, secret", [
+    ({"sub": "u1"}, "someone-elses-secret-someone-elses-secret"),
+    ({"sub": "u1", "exp": 1}, settings.supabase_jwt_secret),
+    ({}, settings.supabase_jwt_secret),
+])
+def test_forged_expired_and_nameless_tokens_are_refused(server, claims, secret):
+    sign_in(server, "admin")
+    token = jwt.encode(claims, secret, algorithm="HS256")
+    assert client.get("/api/v1/dashboard/summary", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
 def test_reads_a_stored_location():
