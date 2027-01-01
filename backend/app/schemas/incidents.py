@@ -38,6 +38,7 @@ class IncidentResponse(BaseModel):
 class IncidentStatusUpdate(BaseModel):
     status: IncidentStatus
     notes: Optional[str] = None
+    resolution_notes: Optional[str] = None
     assigned_to: Optional[str] = None
 
 

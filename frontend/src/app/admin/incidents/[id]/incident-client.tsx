@@ -55,6 +55,7 @@ export default function AdminIncidentPage() {
   const [notes, setNotes] = useState("");
   const [updating, setUpdating] = useState(false);
   const [updateSuccess, setUpdateSuccess] = useState(false);
+  const [updateError, setUpdateError] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
@@ -83,12 +84,15 @@ export default function AdminIncidentPage() {
     if (!token || !incident || !newStatus) return;
     setUpdating(true);
     setUpdateSuccess(false);
+    setUpdateError("");
     try {
       await api.incidents.updateStatus(token, incident.id, { status: newStatus, notes });
       setIncident({ ...incident, status: newStatus });
       setUpdateSuccess(true);
       setNotes("");
-    } catch { /* handle silently */ }
+    } catch (e) {
+      setUpdateError(e instanceof Error ? e.message : "The status could not be saved.");
+    }
     setUpdating(false);
   };
 
@@ -180,6 +184,7 @@ export default function AdminIncidentPage() {
               Status updated successfully
             </div>
           )}
+          {updateError && <p role="alert" className="text-sm text-red-700">{updateError}</p>}
           <Button onClick={handleUpdateStatus} loading={updating} disabled={newStatus === incident.status}>
             Update Status
           </Button>

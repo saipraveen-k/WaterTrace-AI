@@ -29,6 +29,7 @@ from sklearn.cluster import DBSCAN
 import pandas as pd
 
 from app.core.config import settings
+from app.core.geo import read_point
 # get_supabase_admin imported lazily inside functions to allow offline unit testing
 
 
@@ -76,23 +77,6 @@ def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> flo
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def _extract_coordinates(location_wkb: str) -> tuple[float, float] | None:
-    """
-    Extract lat/lon from PostGIS EWKB hex string.
-    Supabase returns geography as WKB hex.
-    Returns (latitude, longitude) or None.
-    """
-    try:
-        from shapely import wkb as shapely_wkb
-        import binascii
-        raw = binascii.unhexlify(location_wkb)
-        point = shapely_wkb.loads(raw, include_srid=True)
-        # PostGIS POINT(lon, lat)
-        return (point.y, point.x)
-    except Exception:
-        return None
-
-
 def _load_recent_reports(hours_back: int = 48) -> list[dict]:
     """Load unlinked reports from Supabase within the recent time window."""
     from app.core.supabase import get_supabase_admin
@@ -113,7 +97,7 @@ def _build_dataframe(reports: list[dict]) -> pd.DataFrame:
     """Convert raw report rows into a structured DataFrame with coordinates."""
     rows = []
     for r in reports:
-        coords = _extract_coordinates(r.get("location", ""))
+        coords = read_point(r.get("location"))
         if not coords:
             continue
         lat, lon = coords

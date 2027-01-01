@@ -1,6 +1,6 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from pydantic import field_validator
-from typing import List
+from typing import Annotated, List
 
 
 class Settings(BaseSettings):
@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     cluster_time_window_minutes: int = 120
     cluster_min_reports: int = 2
 
-    # CORS — accepts comma-separated string or JSON array
-    allowed_origins: List[str] = ["http://localhost:3000"]
+    # CORS — accepts comma-separated string or JSON array (NoDecode lets the validator below see it)
+    allowed_origins: Annotated[List[str], NoDecode] = ["http://localhost:3000"]
 
     # App
     environment: str = "development"

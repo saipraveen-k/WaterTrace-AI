@@ -6,10 +6,15 @@ The LLM is used for enrichment only, never as authority for safety decisions.
 Falls back gracefully to deterministic logic if the API is unavailable.
 """
 
-import re
-from typing import Optional
+import logging
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
 # anthropic imported lazily inside _llm_classify to avoid import error when not installed
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -114,44 +119,49 @@ async def classify_report(description: str, use_llm: bool = True) -> dict:
         try:
             return await _llm_classify(description)
         except Exception:
-            pass  # Fall through to deterministic
+            logger.warning("AI classification failed, using keywords instead", exc_info=True)
 
     return _keyword_classify(description)
+
+
+class _Classification(BaseModel):
+    category: Literal[
+        "NO_SUPPLY", "LOW_PRESSURE", "LEAKAGE", "DISCOLOURED_WATER",
+        "UNUSUAL_SMELL", "INTERMITTENT_SUPPLY", "INFRASTRUCTURE_DAMAGE", "OTHER",
+    ]
+    confidence: float = Field(description="How sure you are, from 0 to 1")
+    symptoms: list[str]
+    explanation: str = Field(description="One sentence explaining the classification")
 
 
 async def _llm_classify(description: str) -> dict:
     """LLM-based classification via Anthropic API."""
     import anthropic  # Lazy import — only required when LLM is used
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
-    system_prompt = """You are a water infrastructure classification assistant.
-Classify the citizen water report into exactly ONE of these categories:
-NO_SUPPLY, LOW_PRESSURE, LEAKAGE, DISCOLOURED_WATER, UNUSUAL_SMELL, INTERMITTENT_SUPPLY, INFRASTRUCTURE_DAMAGE, OTHER
+    async with anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key) as client:
+        message = await client.messages.parse(
+            model="claude-haiku-5-5",
+            max_tokens=1024,
+            thinking={"type": "disabled"},
+            system=(
+                "You are a water infrastructure classification assistant. "
+                "Classify the citizen water report into exactly one category. "
+                "Identify the REPORTED SYMPTOM only. Do not confirm water quality or safety."
+            ),
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"Classify this water issue report:\n\n{description}",
+                }
+            ],
+            output_format=_Classification,
+        )
 
-Respond ONLY with valid JSON in this exact format (no markdown, no extra text):
-{
-  "category": "CATEGORY_NAME",
-  "confidence": 0.0-1.0,
-  "symptoms": ["symptom1", "symptom2"],
-  "explanation": "One sentence explaining the classification."
-}
-
-Important: You are identifying the REPORTED SYMPTOM only. Do not confirm water quality or safety."""
-
-    message = client.messages.create(
-        model="claude-3-haiku-20240307",
-        max_tokens=256,
-        messages=[
-            {
-                "role": "user",
-                "content": f"Classify this water issue report:\n\n{description}",
-            }
-        ],
-        system=system_prompt,
-    )
-
-    import json
-    text = message.content[0].text.strip()
-    result = json.loads(text)
-    result["source"] = "llm"
-    return result
+    result = message.parsed_output
+    if result is None:
+        raise ValueError(f"No classification returned (stop reason: {message.stop_reason})")
+    return {
+        **result.model_dump(),
+        "confidence": min(max(result.confidence, 0.0), 1.0),
+        "source": "llm",
+    }
